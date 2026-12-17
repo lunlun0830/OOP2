@@ -1,0 +1,211 @@
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.text.DecimalFormat;
+
+public class A1133352_convert extends JFrame 
+{
+
+    private static final String[] CATEGORIES = {"長度", "重量", "溫度"};
+
+    private static final String[] LENGTH_UNITS = {"公尺", "公分", "英吋", "英尺"};
+    private static final String[] WEIGHT_UNITS = {"公斤", "公克", "磅", "盎司"};
+    private static final String[] TEMP_UNITS   = {"攝氏", "華氏", "克氏"};
+
+    private final JComboBox<String> categoryCombo;
+    private final JTextField inputField;
+    private final JComboBox<String> fromUnitCombo;
+    private final JTextField outputField;
+    private final JComboBox<String> toUnitCombo;
+    private final JButton convertButton;
+
+    public A1133352_convert() 
+    {
+        setTitle("單位換算器");
+        setSize(480, 280);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout(10, 10));
+
+        JPanel northPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        northPanel.add(new JLabel("換算類型："));
+        categoryCombo = new JComboBox<>(CATEGORIES);
+        northPanel.add(categoryCombo);
+        add(northPanel, BorderLayout.NORTH);
+
+        JPanel centerPanel = new JPanel(new GridLayout(2, 1, 10, 12));
+        centerPanel.setBorder(new EmptyBorder(5, 20, 5, 20));
+
+        inputField = new JTextField();
+        fromUnitCombo = new JComboBox<>();
+        JPanel row1 = new JPanel(new BorderLayout(10, 0));
+        row1.add(new JLabel("來源："), BorderLayout.WEST);
+        row1.add(inputField, BorderLayout.CENTER);
+        row1.add(fromUnitCombo, BorderLayout.EAST);
+
+        outputField = new JTextField();
+        outputField.setEditable(false);
+        toUnitCombo = new JComboBox<>();
+        JPanel row2 = new JPanel(new BorderLayout(10, 0));
+        row2.add(new JLabel("目標："), BorderLayout.WEST);
+        row2.add(outputField, BorderLayout.CENTER);
+        row2.add(toUnitCombo, BorderLayout.EAST);
+
+        centerPanel.add(row1);
+        centerPanel.add(row2);
+        add(centerPanel, BorderLayout.CENTER);
+
+        JPanel southPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        convertButton = new JButton("換算");
+        southPanel.add(convertButton);
+        add(southPanel, BorderLayout.SOUTH);
+
+        updateUnitOptions();
+        categoryCombo.addActionListener(e -> 
+        {
+            updateUnitOptions();
+            outputField.setText("");
+        });
+        convertButton.addActionListener(e -> performConversion());
+        inputField.addActionListener(e -> performConversion());
+    }
+
+    private void updateUnitOptions() 
+    {
+        String selectedCategory = (String) categoryCombo.getSelectedItem();
+        String[] units;
+
+        if ("長度".equals(selectedCategory)) 
+        {
+            units = LENGTH_UNITS;
+        } 
+        else if ("重量".equals(selectedCategory)) 
+        {
+            units = WEIGHT_UNITS;
+        } 
+        else
+        {
+            units = TEMP_UNITS;
+        }
+
+        fromUnitCombo.setModel(new DefaultComboBoxModel<>(units));
+        toUnitCombo.setModel(new DefaultComboBoxModel<>(units));
+
+        if (units.length > 1) 
+        {
+            toUnitCombo.setSelectedIndex(1);
+        }
+    }
+
+    private void performConversion() 
+    {
+        String rawText = inputField.getText().trim();
+        if (rawText.isEmpty()) 
+        {
+            JOptionPane.showMessageDialog(this, "請輸入數值", "提示", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        double value;
+        try 
+        {
+            value = Double.parseDouble(rawText);
+        } 
+        catch (NumberFormatException ex) 
+        {
+            JOptionPane.showMessageDialog(this, "請輸入有效的數字", "輸入錯誤", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        String category = (String) categoryCombo.getSelectedItem();
+        String fromUnit = (String) fromUnitCombo.getSelectedItem();
+        String toUnit = (String) toUnitCombo.getSelectedItem();
+
+        double result;
+        if ("長度".equals(category)) 
+        {
+            result = convertLength(value, fromUnit, toUnit);
+        } 
+        else if ("重量".equals(category)) 
+        {
+            result = convertWeight(value, fromUnit, toUnit);
+        } 
+        else 
+        {
+            result = convertTemperature(value, fromUnit, toUnit);
+        }
+
+        DecimalFormat df = new DecimalFormat("#.######");
+        outputField.setText(df.format(result));
+    }
+
+    private double convertLength(double value, String from, String to) 
+    {
+        double meters = switch (from) 
+        {
+            case "公尺" -> value;
+            case "公分" -> value / 100.0;
+            case "英吋" -> value * 0.0254;
+            case "英尺" -> value * 0.3048;
+            default -> value;
+        };
+
+        return switch (to) 
+        {
+            case "公尺" -> meters;
+            case "公分" -> meters * 100.0;
+            case "英吋" -> meters / 0.0254;
+            case "英尺" -> meters / 0.3048;
+            default -> meters;
+        };
+    }
+
+    private double convertWeight(double value, String from, String to) 
+    {
+        double kilograms = switch (from)
+        {
+            case "公斤" -> value;
+            case "公克" -> value / 1000.0;
+            case "磅"   -> value * 0.45359237;
+            case "盎司" -> value * 0.028349523125;
+            default -> value;
+        };
+
+        return switch (to) 
+        {
+            case "公斤" -> kilograms;
+            case "公克" -> kilograms * 1000.0;
+            case "磅"   -> kilograms / 0.45359237;
+            case "盎司" -> kilograms / 0.028349523125;
+            default -> kilograms;
+        };
+    }
+
+    private double convertTemperature(double value, String from, String to) 
+    {
+        double celsius = switch (from) 
+        {
+            case "攝氏" -> value;
+            case "華氏" -> (value - 32.0) * 5.0 / 9.0;
+            case "克氏" -> value - 273.15;
+            default -> value;
+        };
+
+        return switch (to) 
+        {
+            case "攝氏" -> celsius;
+            case "華氏" -> celsius * 9.0 / 5.0 + 32.0;
+            case "克氏" -> celsius + 273.15;
+            default -> celsius;
+        };
+    }
+
+    public static void main(String[] args) 
+    {
+        SwingUtilities.invokeLater(() -> 
+        {
+            A1133352_convert frame = new A1133352_convert();
+            frame.setVisible(true);
+        });
+    }
+}
