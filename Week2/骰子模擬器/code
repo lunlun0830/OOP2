@@ -1,0 +1,74 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.concurrent.ThreadLocalRandom;
+
+public class A1133352_HW1 extends JFrame implements ActionListener {
+    private final JLabel statsLabel;
+    private final JLabel diceLabel;
+    private final JButton rollButton;
+
+    private int rollCount = 0;
+    private int totalSum = 0;
+
+    public A1133352_HW1() {
+        setTitle("骰子模擬器");
+        setSize(400, 320);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout(10, 10));
+
+        // 視窗上方：統計資訊
+        statsLabel = new JLabel("已擲 0 次，總和 0，平均 0.00", SwingConstants.CENTER);
+        statsLabel.setFont(new Font("微軟正黑體", Font.PLAIN, 16));
+        statsLabel.setBorder(BorderFactory.createEmptyBorder(15, 10, 5, 10));
+        add(statsLabel, BorderLayout.NORTH);
+
+        // 視窗中央：目前點數（字體 60pt）
+        diceLabel = new JLabel("-", SwingConstants.CENTER);
+        diceLabel.setFont(new Font("Arial", Font.BOLD, 60));
+        diceLabel.setForeground(Color.BLACK);
+        add(diceLabel, BorderLayout.CENTER);
+
+        // 視窗下方：擲骰子按鈕
+        rollButton = new JButton("擲骰子");
+        rollButton.setFont(new Font("微軟正黑體", Font.BOLD, 18));
+        rollButton.addActionListener(this);
+
+        JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        bottomPanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 15, 10));
+        bottomPanel.add(rollButton);
+        add(bottomPanel, BorderLayout.SOUTH);
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == rollButton) {
+            int dice = ThreadLocalRandom.current().nextInt(1, 7);
+            rollCount++;
+            totalSum += dice;
+            double average = (double) totalSum / rollCount;
+
+            diceLabel.setText(String.valueOf(dice));
+            if (dice == 6) {
+                diceLabel.setForeground(new Color(0, 153, 0));
+            } else if (dice == 1) {
+                diceLabel.setForeground(Color.RED);
+            } else {
+                diceLabel.setForeground(Color.BLACK);
+            }
+
+            statsLabel.setText(String.format(
+                "已擲 %d 次，總和 %d，平均 %.2f",
+                rollCount, totalSum, average
+            ));
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            new A1133352_HW1().setVisible(true);
+        });
+    }
+}
