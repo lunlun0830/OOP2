@@ -1,0 +1,224 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.concurrent.ThreadLocalRandom;
+
+public class A1133352_dice2 extends JFrame implements ActionListener {
+    private final JComboBox<Integer> countCombo;
+    private final JRadioButton freeModeRadio;
+    private final JRadioButton highModeRadio;
+    private final JRadioButton lowModeRadio;
+
+    private final JLabel statsLabel;
+    private final JLabel diceLabel;
+    private final JLabel feedbackLabel;
+    private final JButton rollButton;
+    private final JButton resetButton;
+
+    private Timer rollTimer = null;
+    private int animTicksRemaining = 0;
+    private int[] latestRolls = new int[0];
+
+    private int rollCount = 0;
+    private int totalSum = 0;
+    private int guessAttempts = 0;
+    private int guessHits = 0;
+
+    public A1133352_dice2() {
+        setTitle("骰子模擬器");
+        setSize(400, 320);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout(8, 8));
+
+        // 北區：統計列 + 互動控制列（顆數、猜大小）
+        JPanel northPanel = new JPanel(new BorderLayout(4, 4));
+        northPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
+
+        statsLabel = new JLabel("已擲 0 次，總和 0，平均 0.00", SwingConstants.CENTER);
+        statsLabel.setFont(new Font("微軟正黑體", Font.PLAIN, 14));
+        northPanel.add(statsLabel, BorderLayout.NORTH);
+
+        JPanel controlPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 2));
+        controlPanel.add(new JLabel("顆數:"));
+        countCombo = new JComboBox<>(new Integer[]{1, 2});
+        countCombo.addActionListener(e -> updateDiceFontForCount());
+        controlPanel.add(countCombo);
+
+        ButtonGroup modeGroup = new ButtonGroup();
+        freeModeRadio = new JRadioButton("自由", true);
+        highModeRadio = new JRadioButton("猜大");
+        lowModeRadio = new JRadioButton("猜小");
+        modeGroup.add(freeModeRadio);
+        modeGroup.add(highModeRadio);
+        modeGroup.add(lowModeRadio);
+        controlPanel.add(freeModeRadio);
+        controlPanel.add(highModeRadio);
+        controlPanel.add(lowModeRadio);
+
+        northPanel.add(controlPanel, BorderLayout.SOUTH);
+        add(northPanel, BorderLayout.NORTH);
+
+        // 中央：點數顯示（規格 60pt）＋ 互動回饋
+        JPanel centerPanel = new JPanel(new BorderLayout());
+        diceLabel = new JLabel("-", SwingConstants.CENTER);
+        diceLabel.setFont(new Font("Arial", Font.BOLD, 60));
+        diceLabel.setForeground(Color.BLACK);
+        centerPanel.add(diceLabel, BorderLayout.CENTER);
+
+        feedbackLabel = new JLabel("選擇模式後按「擲骰子」", SwingConstants.CENTER);
+        feedbackLabel.setFont(new Font("微軟正黑體", Font.PLAIN, 13));
+        feedbackLabel.setForeground(Color.DARK_GRAY);
+        centerPanel.add(feedbackLabel, BorderLayout.SOUTH);
+        add(centerPanel, BorderLayout.CENTER);
+
+        // 南區：擲骰子、重設按鈕
+        JPanel southPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
+        rollButton = new JButton("擲骰子");
+        rollButton.setFont(new Font("微軟正黑體", Font.BOLD, 16));
+        rollButton.addActionListener(this);
+
+        resetButton = new JButton("重設");
+        resetButton.setFont(new Font("微軟正黑體", Font.PLAIN, 14));
+        resetButton.addActionListener(this);
+
+        southPanel.add(rollButton);
+        southPanel.add(resetButton);
+        add(southPanel, BorderLayout.SOUTH);
+
+        // 滾動動畫計時器（每 65ms 跳動一次，共 8 次後定格）
+        rollTimer = new Timer(65, e -> {
+            int n = (Integer) countCombo.getSelectedItem();
+            latestRolls = rollDiceArray(n);
+            renderDiceDisplay(latestRolls, false);
+            animTicksRemaining--;
+            if (animTicksRemaining <= 0) {
+                rollTimer.stop();
+                commitRollResult(latestRolls);
+                setControlsEnabled(true);
+            }
+        });
+    }
+
+    private void updateDiceFontForCount() {
+        int n = (Integer) countCombo.getSelectedItem();
+        diceLabel.setFont(new Font("Arial", Font.BOLD, n == 1 ? 60 : 38));
+    }
+
+    private int[] rollDiceArray(int count) {
+        int[] values = new int[count];
+        for (int i = 0; i < count; i++) {
+            values[i] = ThreadLocalRandom.current().nextInt(1, 7);
+        }
+        return values;
+    }
+
+    private void renderDiceDisplay(int[] values, boolean applyColorRules) {
+        if (values.length == 1) {
+            int d = values[0];
+            diceLabel.setText(String.valueOf(d));
+            if (!applyColorRules) {
+                diceLabel.setForeground(Color.GRAY);
+            } else if (d == 6) {
+                diceLabel.setForeground(new Color(0, 153, 0));
+            } else if (d == 1) {
+                diceLabel.setForeground(Color.RED);
+            } else {
+                diceLabel.setForeground(Color.BLACK);
+            }
+        } else {
+            diceLabel.setText(values[0] + " + " + values[1]);
+            if (!applyColorRules) {
+                diceLabel.setForeground(Color.GRAY);
+            } else if (values[0] == 6 && values[1] == 6) {
+                diceLabel.setForeground(new Color(0, 153, 0));
+            } else if (values[0] == 1 && values[1] == 1) {
+                diceLabel.setForeground(Color.RED);
+            } else {
+                diceLabel.setForeground(Color.BLACK);
+            }
+        }
+    }
+
+    private void commitRollResult(int[] values) {
+        int sum = 0;
+        for (int v : values) {
+            sum += v;
+        }
+        rollCount++;
+        totalSum += sum;
+        double avg = (double) totalSum / rollCount;
+
+        renderDiceDisplay(values, true);
+
+        String modeText = "";
+        if (!freeModeRadio.isSelected()) {
+            guessAttempts++;
+            int threshold = values.length == 1 ? 4 : 7; // 1顆: ≥4 為大；2顆: ≥7 為大
+            boolean isHigh = sum >= threshold;
+            boolean hit = (highModeRadio.isSelected() && isHigh)
+                    || (lowModeRadio.isSelected() && !isHigh);
+            if (hit) {
+                guessHits++;
+            }
+            double hitRate = (double) guessHits / guessAttempts * 100.0;
+            feedbackLabel.setText(String.format(
+                    "%s（總和 %d）｜猜中 %d/%d (%.0f%%)",
+                    hit ? "命中！" : "沒中", sum, guessHits, guessAttempts, hitRate
+            ));
+            feedbackLabel.setForeground(hit ? new Color(0, 130, 0) : new Color(180, 30, 30));
+            modeText = "";
+        } else {
+            feedbackLabel.setText("本次總和：" + sum + modeText);
+            feedbackLabel.setForeground(Color.DARK_GRAY);
+        }
+
+        statsLabel.setText(String.format(
+                "已擲 %d 次，總和 %d，平均 %.2f",
+                rollCount, totalSum, avg
+        ));
+    }
+
+    private void setControlsEnabled(boolean enabled) {
+        rollButton.setEnabled(enabled);
+        resetButton.setEnabled(enabled);
+        countCombo.setEnabled(enabled);
+        freeModeRadio.setEnabled(enabled);
+        highModeRadio.setEnabled(enabled);
+        lowModeRadio.setEnabled(enabled);
+    }
+
+    private void resetAll() {
+        rollTimer.stop();
+        rollCount = 0;
+        totalSum = 0;
+        guessAttempts = 0;
+        guessHits = 0;
+        latestRolls = new int[0];
+
+        diceLabel.setText("-");
+        diceLabel.setForeground(Color.BLACK);
+        updateDiceFontForCount();
+        statsLabel.setText("已擲 0 次，總和 0，平均 0.00");
+        feedbackLabel.setText("已重設，選擇模式後按「擲骰子」");
+        feedbackLabel.setForeground(Color.DARK_GRAY);
+        setControlsEnabled(true);
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+        Object src = e.getSource();
+        if (src == rollButton) {
+            setControlsEnabled(false);
+            animTicksRemaining = 8;
+            rollTimer.start();
+        } else if (src == resetButton) {
+            resetAll();
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new A1133352_dice2().setVisible(true));
+    }
+}
